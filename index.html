@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cosmo Casa – Editor</title>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --panel: #151515;
+      --panel-2: #121212;
+      --grid: #1e1e1e;
+      --grid2: #171717;
+      --stroke: #2a2a2a;
+      --lime: #9be80f;
+      --lime2: #5bd20d;
+      --txt: #e8e8e8;
+      --muted: #9aa3a7;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .app {
+      display: grid;
+      height: 100vh;
+      gap: 10px;
+      padding: 10px;
+      grid-template-columns: 260px 1fr 300px;
+    }
+
+    /* painéis */
+    .left,
+    .right {
+      background: var(--panel);
+      border: 1px solid #1e1e1e;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: 16px 14px;
+      border-bottom: 1px solid #1e1e1e;
+    }
+
+    .rocket {
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--txt);
+      border-radius: 6px;
+      position: relative;
+    }
+
+    .rocket::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      transform: translate(-50%, 0);
+      width: 6px;
+      height: 8px;
+      background: var(--txt);
+      border-radius: 0 0 3px 3px;
+    }
+
+    .brand {
+      font-weight: 700;
+      letter-spacing: .3px
+    }
+
+    .section {
+      padding: 14px;
+      border-top: 1px solid #1e1e1e;
+    }
+
+    .section h4 {
+      margin: 0 0 10px;
+      font-size: .9rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    /* itens da paleta (draggables) */
+    .palette {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--stroke);
+      border-radius: 8px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      position: relative;
+      user-select: none;
+    }
+
+    .chip span {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      font-size: .68rem;
+      color: #9aa3a7;
+    }
+
+    /* conectores: retângulos e barras */
+    .conn-rect {
+      width: 42px;
+      height: 9px;
+      background: #6abf2f;
+      border: 3px solid var(--lime);
+      border-radius: 4px;
+    }
+
+    .conn-bar {
+      width: 42px;
+      height: 9px;
+      background: var(--lime);
+      border-radius: 3px;
+    }
+
+    /* formatos dos módulos */
+    .palette.formats {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .hex,
+    .pent {
+      width: 52px;
+      height: 52px;
+      position: relative;
+    }
+
+    .hex svg,
+    .pent svg {
+      width: 100%;
+      height: 100%
+    }
+
+    .student {
+      margin-top: 8px;
+      color: var(--lime);
+      font-size: .82rem;
+    }
+
+    /* tabuleiro central */
+    .board-wrap {
+      background: var(--panel);
+      border: 1px solid #1e1e1e;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .board {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      /* grade dupla */
+      background:
+        repeating-linear-gradient(0deg, var(--grid2) 0 1px, transparent 1px 20px),
+        repeating-linear-gradient(90deg, var(--grid2) 0 1px, transparent 1px 20px),
+        repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 100px),
+        repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 100px),
+        #0c0c0c;
+      cursor: crosshair;
+    }
+
+    /* peça colocada no tabuleiro */
+    .piece {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .4));
+    }
+
+    .piece.select {
+      outline: 2px solid var(--lime2);
+      outline-offset: 2px;
+      border-radius: 10px;
+    }
+
+    /* ícone sobre o módulo */
+    .icon {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      display: block;
+      filter: drop-shadow(0 0 0 rgba(0, 0, 0, .0));
+    }
+
+    .label {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: .72rem;
+      color: #a6ff7a;
+      white-space: nowrap;
+    }
+
+    /* lista de módulos à direita */
+    .right h4 {
+      margin: 14px
+    }
+
+    .mod-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 8px 14px;
+    }
+
+    .mod {
+      background: #101010;
+      border: 1px solid #202020;
+      color: #cfd6dc;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mod:hover {
+      border-color: #2c2c2c;
+      background: #131313;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      background: var(--lime);
+      border-radius: 3px;
+      opacity: .85;
+    }
+
+    /* badge de ajuda */
+    .hint {
+      margin: 8px 14px 14px;
+      color: #9aa3a7;
+      font-size: .85rem;
+      line-height: 1.35;
+    }
+
+    /* responsivo básico */
+    @media (max-width:1100px) {
+      .app {
+        grid-template-columns: 220px 1fr 280px;
+      }
+
+      .icon {
+        width: 30px;
+        height: 30px;
+      }
+    }
+
+    @media (max-width:900px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 60vh auto;
+      }
+
+      .right {
+        order: 3
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <!-- PAINEL ESQUERDO -->
+    <aside class="left">
+      <div class="logo">
+        <div class="rocket"></div>
+        <div>
+          <div class="brand">Cosmo Casa</div>
+          <div style="font-size:.78rem; color:#9aa3a7">Editor de Habitat</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h4>Conexões</h4>
+        <div class="palette">
+          <div class="chip draggable" draggable="true" data-type="conn" data-rot="90">
+            <div class="conn-bar" style="transform:rotate(90deg)"></div><span>45°</span>
+          </div>
+          <div class="chip draggable" draggable="true" data-type="conn" data-rot="0">
+            <div class="conn-bar" style="transform:rotate(0deg)"></div><span>45°</span>
+          </div>
+          <div class="chip draggable" draggable="true" data-type="conn" data-rot="45">
+            <div class="conn-bar" style="transform:rotate(45deg)"></div><span>45°</span>
+          </div>
+          <div class="chip draggable" draggable="true" data-type="conn" data-rot="135">
+            <div class="conn-bar" style="transform:rotate(135deg)"></div><span>135°</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h4>Formato do ambiente</h4>
+        <div class="palette formats">
+          <div class="chip draggable" draggable="true" data-type="module-shape" data-shape="hex">
+            <div class="hex">
+              <svg viewBox="0 0 100 100" fill="none">
+                <path d="M50 3 90 25 90 75 50 97 10 75 10 25Z" stroke="var(--lime)" stroke-width="6" />
+              </svg>
+            </div>
+          </div>
+          <div class="chip draggable" draggable="true" data-type="module-shape" data-shape="pent">
+            <div class="pent">
+              <svg viewBox="0 0 100 100" fill="none">
+                <path d="M50 5 93 38 77 92 23 92 7 38Z" stroke="var(--lime)" stroke-width="6" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="student">
+          Nome do Aluno<br><span style="color:#6abf2f;">IP da Sala</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- TABULEIRO -->
+    <main class="board-wrap">
+      <div id="board" class="board" tabindex="0"></div>
+    </main>
+
+    <!-- PAINEL DIREITO -->
+    <aside class="right">
+      <h4>Função dos ambientes</h4>
+      <div class="mod-list" id="moduleList">
+        <!-- itens (18) -->
+        <button class="mod" data-mod="suporte"><span class="swatch"></span>Módulo Suporte à Vida</button>
+        <button class="mod" data-mod="habitacional"><span class="swatch"></span>Habitacional Privado</button>
+        <button class="mod" data-mod="refeicoes"><span class="swatch"></span>Alimentação e Refeições</button>
+        <button class="mod" data-mod="medico"><span class="swatch"></span>Médico</button>
+        <button class="mod" data-mod="exercicios"><span class="swatch"></span>Exercícios</button>
+        <button class="mod" data-mod="trabalho"><span class="swatch"></span>Trabalho e Pesquisa</button>
+        <button class="mod" data-mod="armazenamento"><span class="swatch"></span>Armazenamento Sanitário e
+          Higiene</button>
+        <button class="mod" data-mod="blindagem"><span class="swatch"></span>Blindagem/Proteção</button>
+        <button class="mod" data-mod="inflavel"><span class="swatch"></span>Inflável Expansível</button>
+        <button class="mod" data-mod="airlock"><span class="swatch"></span>Airlock</button>
+        <button class="mod" data-mod="tesserae"><span class="swatch"></span>Estrutural Modular (TESSERAE)</button>
+        <button class="mod" data-mod="cultura"><span class="swatch"></span>Cultura e Lazer</button>
+        <button class="mod" data-mod="robotico"><span class="swatch"></span>Robótico de Construção/Manutenção</button>
+        <button class="mod" data-mod="hidroponia"><span class="swatch"></span>Produção de Alimentos
+          (Hidroponia)</button>
+        <button class="mod" data-mod="controle"><span class="swatch"></span>Controle e Comunicação</button>
+        <button class="mod" data-mod="multifuncional"><span class="swatch"></span>Módulo Multifuncional</button>
+        <button class="mod" data-mod="imp3d"><span class="swatch"></span>Impressão 3D/Manufatura</button>
+      </div>
+      <div class="hint">
+        • **Arraste** conectores e formatos para o tabuleiro.<br>
+        • **Clique** num item da lista para aplicar o **ícone** na peça **selecionada**.<br>
+        • **Arraste** peças no tabuleiro para reposicionar.
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // ---------- ÍCONES SVG (minimals, em branco) ----------
+    const ICONS = {
+      suporte: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4" stroke="#fff" fill="none"/></svg>`,
+      habitacional: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>`,
+      refeicoes: `<svg viewBox="0 0 24 24" class="icon" fill="#fff"><path d="M8 3h2v8H8V3zm-3 0h2v8H5V3zm6 0h2v8h-2V3zM15 3h2v8h-2V3zm3 0h2v8h-2V3zM14 14h7v2h-7v-2z"/></svg>`,
+      medico: `<svg viewBox="0 0 24 24" class="icon" fill="#fff"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg>`,
+      exercicios: `<svg viewBox="0 0 24 24" class="icon" fill="#fff"><path d="M3 10h3v4H3zm15 0h3v4h-3zM7 9h10v6H7z"/></svg>`,
+      trabalho: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+      armazenamento: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="4" width="8" height="8"/><rect x="13" y="4" width="8" height="8"/><rect x="3" y="14" width="18" height="6"/></svg>`,
+      blindagem: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>`,
+      inflavel: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><ellipse cx="9" cy="12" rx="6" ry="8"/><rect x="14" y="6" width="7" height="12" rx="2"/></svg>`,
+      airlock: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="12" r="2"/></svg>`,
+      tesserae: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/><path d="M12 2v20M3 7l18 10M3 17l18-10"/></svg>`,
+      cultura: `<svg viewBox="0 0 24 24" class="icon" fill="#fff"><path d="M5 4h14v12H5z"/><path d="M8 20h8" stroke="#fff" stroke-width="2"/></svg>`,
+      robotico: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><circle cx="8" cy="14" r="3"/><path d="M11 14h5l3-3M12 6h6M12 6v4"/></svg>`,
+      hidroponia: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M7 13c2 0 4-2 4-4-2 0-4 2-4 4zM17 13c-2 0-4-2-4-4 2 0 4 2 4 4z"/><path d="M4 18h16"/></svg>`,
+      controle: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M12 18v3"/><circle cx="12" cy="12" r="3"/><path d="M4 12a8 8 0 0 1 16 0"/></svg>`,
+      multifuncional: `<svg viewBox="0 0 24 24" class="icon" fill="#fff"><path d="M10 7l-5 5 5 5V7zM14 7l5 5-5 5V7z"/></svg>`,
+      imp3d: `<svg viewBox="0 0 24 24" class="icon" fill="none" stroke="#fff" stroke-width="2"><path d="M4 5h16v4H4z"/><path d="M12 9v6l3 3"/><path d="M6 19h12"/></svg>`
+    };
+
+    const board = document.getElementById('board');
+    let currentSelection = null;
+
+    // Drag a partir da paleta (HTML5 dnd)
+    document.querySelectorAll('.draggable').forEach(el => {
+      el.addEventListener('dragstart', ev => {
+        ev.dataTransfer.setData('text/plain', JSON.stringify({
+          type: el.dataset.type,
+          rot: el.dataset.rot || null,
+          shape: el.dataset.shape || null
+        }));
+      });
+    });
+
+    // Permitir drop no tabuleiro
+    board.addEventListener('dragover', e => e.preventDefault());
+    board.addEventListener('drop', e => {
+      e.preventDefault();
+      const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+      const x = e.offsetX, y = e.offsetY;
+      createPiece(data, x, y);
+    });
+
+    // Cria peça no tabuleiro
+    function createPiece(data, x, y) {
+      const wrap = document.createElement('div');
+      wrap.className = 'piece';
+      wrap.style.left = x + 'px';
+      wrap.style.top = y + 'px';
+      wrap.dataset.kind = data.type;
+
+      // conteúdo visual
+      if (data.type === 'conn') {
+        const conn = document.createElement('div');
+        conn.className = (data.rot === '90' ? 'conn-rect' : 'conn-bar');
+        wrap.appendChild(conn);
+        if (data.rot) wrap.style.transform += ` rotate(${data.rot}deg)`;
+      } else if (data.type === 'module-shape') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.style.width = '76px'; svg.style.height = '76px';
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'var(--lime)');
+        path.setAttribute('stroke-width', '6');
+        if (data.shape === 'hex') {
+          path.setAttribute('d', 'M50 3 90 25 90 75 50 97 10 75 10 25Z');
+        } else {
+          path.setAttribute('d', 'M50 5 93 38 77 92 23 92 7 38Z');
+        }
+        svg.appendChild(path);
+        wrap.appendChild(svg);
+        // ícone reservado
+        const iconHolder = document.createElement('div');
+        iconHolder.className = 'icon';
+        wrap.appendChild(iconHolder);
+      }
+
+      // seleção + arraste interno
+      wrap.addEventListener('pointerdown', startDrag);
+      wrap.addEventListener('click', () => selectPiece(wrap));
+      board.appendChild(wrap);
+      selectPiece(wrap);
+    }
+
+    // Seleciona peça
+    function selectPiece(el) {
+      if (currentSelection) currentSelection.classList.remove('select');
+      currentSelection = el;
+      if (currentSelection) currentSelection.classList.add('select');
+    }
+
+    // Arrastar peças no tabuleiro (pointer events)
+    let dragging = null, offX = 0, offY = 0;
+    function startDrag(e) {
+      dragging = e.currentTarget;
+      const r = dragging.getBoundingClientRect();
+      const br = board.getBoundingClientRect();
+      offX = e.clientX - r.left;
+      offY = e.clientY - r.top;
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', stopDrag, { once: true });
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      const br = board.getBoundingClientRect();
+      dragging.style.left = (e.clientX - br.left - offX + dragging.offsetWidth / 2) + 'px';
+      dragging.style.top = (e.clientY - br.top - offY + dragging.offsetHeight / 2) + 'px';
+    }
+    function stopDrag() {
+      document.removeEventListener('pointermove', onMove);
+      dragging = null;
+    }
+
+    // Aplicar ícone ao clicar na lista de módulos
+    document.getElementById('moduleList').addEventListener('click', (e) => {
+      const btn = e.target.closest('.mod');
+      if (!btn) return;
+      if (!currentSelection) {
+        alert('Selecione um módulo no tabuleiro para aplicar o ícone.');
+        return;
+      }
+      // Só módulos com shape (hex/pent) recebem ícone
+      if (currentSelection.dataset.kind !== 'module-shape') {
+        alert('Aplique o ícone em um módulo (hexágono ou pentágono).');
+        return;
+      }
+      const modKey = btn.dataset.mod;
+      const iconSVG = ICONS[modKey] || null;
+      if (iconSVG) {
+        let holder = currentSelection.querySelector('.icon');
+        if (!holder) {
+          holder = document.createElement('div'); holder.className = 'icon';
+          currentSelection.appendChild(holder);
+        }
+        holder.outerHTML = iconSVG; // injeta o svg
+      }
+    });
+  </script>
+</body>
+
+</html>
